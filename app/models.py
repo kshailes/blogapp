@@ -26,7 +26,8 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role in ('user','admin')", name="valid_role"),)
+    __table_args__ = (CheckConstraint("role in ('user','admin')", name="valid_role"),
+                      CheckConstraint("email = lower(email)", name="email_lowercase"))
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(250), unique=True)
     name: Mapped[str] = mapped_column(String(250))
