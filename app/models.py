@@ -4,6 +4,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     MetaData,
     String,
     Text,
@@ -26,8 +27,10 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role in ('user','admin')", name="valid_role"),
-                      CheckConstraint("email = lower(email)", name="email_lowercase"))
+    __table_args__ = (
+        CheckConstraint("role in ('user','admin')", name="valid_role"),
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(250), unique=True)
     name: Mapped[str] = mapped_column(String(250))
@@ -40,6 +43,7 @@ class User(Base):
 
 class Post(Base):
     __tablename__ = "posts"
+    __table_args__ = (Index("ix_posts_created_at_id", "created_at", "id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     author_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
@@ -47,7 +51,7 @@ class Post(Base):
     title: Mapped[str] = mapped_column(String(250))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), index=True
+        DateTime(timezone=True), server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
