@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import auth, users, posts
+from app.routers import auth, posts, users
 
 app = FastAPI(title="blog api")
 

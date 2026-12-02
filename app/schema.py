@@ -28,18 +28,21 @@ class Token(BaseModel):
     access_token: str
     token_type: str
 
+
 class PostCreate(BaseModel):
-    title:str = Field(min_length = 1,max_length=250)
-    body:str = Field(min_length=1)
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=250)
+    body: str = Field(min_length=1)
 
     @field_validator("title")
     @classmethod
     def normalize_title(cls, title: str):
         return title.strip()
 
+
 class PostUpdate(BaseModel):
-    title: str | None = Field(default=None,max_length=250)
-    body: str | None = Field(default=None,min_length=1)
+    title: str | None = Field(default=None, max_length=250)
+    body: str | None = Field(default=None, min_length=1)
 
     @field_validator("title", "body")
     @classmethod
@@ -48,11 +51,12 @@ class PostUpdate(BaseModel):
             raise ValueError("can not be null")
         return v
 
+
 class PostRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id:int
-    title:str
-    body:str
-    author_id:int
-    created_at:datetime
-    updated_at:datetime
+    id: int
+    title: str
+    body: str
+    author_id: int
+    created_at: datetime
+    updated_at: datetime
