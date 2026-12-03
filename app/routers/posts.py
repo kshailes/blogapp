@@ -1,14 +1,17 @@
+import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi.params import Query
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import Post, User
+from app.pagination import decode_cursor, encode_cursor
 from app.policy import can_delete_post, can_edit_post
-from app.schema import PostCreate, PostRead, PostUpdate
+from app.schema import PostCreate, PostPage, PostRead, PostUpdate
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -55,3 +58,31 @@ def delete(post_id: int, db: DbSession, current_user: CurrentUser):
         raise HTTPException(status_code=403, detail="You cant delete this post")
     db.delete(post)
     db.commit()
+
+
+@router.get("", response_model=PostPage)
+def get_posts(
+    db: DbSession, limit: int = Query(20, ge=1, le=100), cursor: str | None = None
+):
+    stmt = select(Post).order_by(Post.created_at.desc(), Post.id.desc())
+
+    if cursor is None:
+        stmt = stmt.limit(limit + 1)
+    else:
+        try:
+            (created_at, id) = decode_cursor(cursor.encode())
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Bad input")
+        stmt = stmt.where(
+            tuple_(Post.created_at, Post.id)
+            < (datetime.datetime.fromisoformat(created_at), id)
+        ).limit(limit + 1)
+    result = db.scalars(stmt).all()
+    if len(result) == 0:
+        return PostPage(post_list=[])
+    result = list(result)
+    next_cursor = None
+    if len(result) > limit:
+        result.pop()
+        next_cursor = encode_cursor(result[-1].created_at, result[-1].id)
+    return PostPage(post_list=result, cursor=next_cursor)

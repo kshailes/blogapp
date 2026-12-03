@@ -60,3 +60,9 @@ class PostRead(BaseModel):
     author_id: int
     created_at: datetime
     updated_at: datetime
+
+
+class PostPage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    post_list: list[PostRead]
+    cursor: str | None = None
