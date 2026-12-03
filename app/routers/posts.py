@@ -73,9 +73,10 @@ def get_posts(
             (created_at, id) = decode_cursor(cursor.encode())
         except ValueError:
             raise HTTPException(status_code=400, detail="Bad input")
-        stmt = stmt.where(tuple_(Post.created_at, Post.id) < (datetime.datetime.fromisoformat(created_at), id)).limit(
-            limit + 1
-        )
+        stmt = stmt.where(
+            tuple_(Post.created_at, Post.id)
+            < (datetime.datetime.fromisoformat(created_at), id)
+        ).limit(limit + 1)
     result = db.scalars(stmt).all()
     if len(result) == 0:
         return PostPage(post_list=[])

@@ -21,7 +21,7 @@ def decode_cursor(encoded_data: bytes):
         c = result["created_at"]
         datetime.fromisoformat(c)
         i = result["id"]
-        check = type(i) is int
+        check = type(i) is int and 1 <= i <= 2147483647
         if not check:
             raise ValueError
         return (c, i)
