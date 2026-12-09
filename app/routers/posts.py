@@ -1,14 +1,16 @@
 import datetime
+from sqlite3 import IntegrityError
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.params import Query
-from sqlalchemy import select, tuple_
+from sqlalchemy import delete, select, tuple_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Post, User
+from app.models import Like, Post, User
 from app.pagination import decode_cursor, encode_cursor
 from app.policy import can_delete_post, can_edit_post
 from app.schema import PostCreate, PostPage, PostRead, PostUpdate
@@ -50,7 +52,7 @@ def update(post_id: int, payload: PostUpdate, db: DbSession, current_user: Curre
 
 
 @router.delete("/{post_id}", status_code=204)
-def delete(post_id: int, db: DbSession, current_user: CurrentUser):
+def delete_post(post_id: int, db: DbSession, current_user: CurrentUser):
     post = db.scalars(select(Post).where(Post.id == post_id)).first()
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -86,3 +88,35 @@ def get_posts(
         result.pop()
         next_cursor = encode_cursor(result[-1].created_at, result[-1].id)
     return PostPage(post_list=result, cursor=next_cursor)
+
+
+@router.put("/{post_id}/like", status_code=204)
+def like_post(db: DbSession, post_id: int, current_user: CurrentUser):
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+    stmt = (
+        insert(Like)
+        .values(user_id=current_user.id, post_id=post_id)
+        .on_conflict_do_nothing(index_elements=["user_id", "post_id"])
+    )
+    try:
+        db.execute(stmt)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Post not found")
+
+
+@router.delete("/{post_id}/like", status_code=204)
+def delete_like_post(db: DbSession, post_id: int, current_user: CurrentUser):
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+    stmt = delete(Like).where(Like.user_id == current_user.id, Like.post_id == post.id)
+    try:
+        db.execute(stmt)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Post not found")
