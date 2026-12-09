@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.params import Query
-from sqlalchemy import delete, select, tuple_
+from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -87,7 +87,23 @@ def get_posts(
     if len(result) > limit:
         result.pop()
         next_cursor = encode_cursor(result[-1].created_at, result[-1].id)
-    return PostPage(post_list=result, cursor=next_cursor)
+    post_ids = []
+    for r in result:
+        post_ids.append(r.id)
+    like_stmt = (
+        select(Like.post_id, func.count().label("likes"))
+        .where(Like.post_id.in_(post_ids))
+        .group_by(Like.post_id)
+    )
+    rows = db.execute(like_stmt).all()
+    like_counts = dict(rows)
+    items = [
+        PostRead.model_validate(post).model_copy(
+            update={"like_count": like_counts.get(post.id, 0)}
+        )
+        for post in result
+    ]
+    return PostPage(post_list=items, cursor=next_cursor)
 
 
 @router.put("/{post_id}/like", status_code=204)

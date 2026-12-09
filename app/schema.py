@@ -60,6 +60,7 @@ class PostRead(BaseModel):
     author_id: int
     created_at: datetime
     updated_at: datetime
+    like_count: int = 0
 
 
 class PostPage(BaseModel):
