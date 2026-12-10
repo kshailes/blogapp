@@ -10,12 +10,15 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
+from app.errors import AUTH_ERRORS, NOT_FOUND
 from app.models import Like, Post, User
 from app.pagination import decode_cursor, encode_cursor
 from app.policy import can_delete_post, can_edit_post
 from app.schema import PostCreate, PostPage, PostRead, PostUpdate
 
-router = APIRouter(prefix="/posts", tags=["posts"])
+router = APIRouter(
+    prefix="/posts", tags=["posts"], responses={**AUTH_ERRORS, **NOT_FOUND}
+)
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 

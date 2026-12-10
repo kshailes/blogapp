@@ -8,11 +8,19 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
+from app.errors import err
 from app.models import User
 from app.schema import Token, UserCreate, UserRead
 from app.security import create_access_token, hash_password, verify_password
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(
+    prefix="/auth",
+    tags=["auth"],
+    responses={
+        401: err("Wrong email or password"),
+        409: err("Email already registered"),
+    },
+)
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 DUMMY_HASH = hash_password("754194909Z")
