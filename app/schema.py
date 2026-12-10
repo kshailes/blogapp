@@ -68,6 +68,7 @@ class PostPage(BaseModel):
     post_list: list[PostRead]
     cursor: str | None = None
 
+
 class CommentCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     body: str = Field(min_length=1, max_length=500)
@@ -76,6 +77,7 @@ class CommentCreate(BaseModel):
     @classmethod
     def normalize_body(cls, body: str):
         return body.strip()
+
 
 class CommentUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -88,13 +90,15 @@ class CommentUpdate(BaseModel):
             raise ValueError("can not be null")
         return v
 
+
 class CommentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id:int
+    id: int
     body: str
     post_id: int
     author_id: int
     created_at: datetime
+
 
 class CommentPage(BaseModel):
     model_config = ConfigDict(from_attributes=True)
