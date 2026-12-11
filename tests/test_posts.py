@@ -1,5 +1,3 @@
-
-
 def create_post(client, headers, title="Hello", body="Hello world"):
     response = client.post(
         "/v1/posts", headers=headers, json={"title": title, "body": body}
