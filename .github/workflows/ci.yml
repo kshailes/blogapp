@@ -1,0 +1,34 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U blog"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://blog:blog@localhost:5432/blog
+      TEST_DATABASE_URL: postgresql+psycopg://blog:blog@localhost:5432/blog_test
+      SECRET_KEY: ci-only-secret-key-not-for-production-0123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run alembic upgrade head
+      - run: uv run alembic check
+      - run: PGPASSWORD=blog psql -h localhost -U blog -d blog -c "CREATE DATABASE blog_test"
+      - run: uv run pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80
