@@ -14,3 +14,4 @@ wheels/
 .env
 certs/
 graphify-out/
+.coverage
