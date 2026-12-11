@@ -41,7 +41,8 @@ class PostCreate(BaseModel):
 
 
 class PostUpdate(BaseModel):
-    title: str | None = Field(default=None, max_length=250)
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str | None = Field(default=None, min_length=1, max_length=250)
     body: str | None = Field(default=None, min_length=1)
 
     @field_validator("title", "body")
