@@ -12,6 +12,7 @@ wheels/
 .venv1
 
 .env
-certs/
+certs/*
+!certs/.gitkeep
 graphify-out/
 .coverage
