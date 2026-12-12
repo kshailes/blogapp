@@ -15,8 +15,20 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    build: .
+    image: blogapp:dev
+    command: [ "alembic", "upgrade", "head" ]
+    environment:
+      DATABASE_URL: postgresql+psycopg://blog:blog@db:5432/blog
+      SECRET_KEY: ${SECRET_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build: .
+    image: blogapp:dev
     ports:
       - "8001:8000"
     environment:
@@ -25,6 +37,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
