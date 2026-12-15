@@ -1,13 +1,16 @@
 import datetime
-from sqlite3 import IntegrityError
 from typing import Annotated
 
+import redis
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.params import Query
 from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.cache import cache_delete, cache_get, cache_set, get_redis, post_key
+from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user
 from app.errors import AUTH_ERRORS, NOT_FOUND
@@ -21,6 +24,7 @@ router = APIRouter(
 )
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+Cache = Annotated[redis.Redis, Depends(get_redis)]
 
 
 @router.post("", response_model=PostRead, status_code=201)
@@ -33,15 +37,27 @@ def create(db: DbSession, current_user: CurrentUser, payload: PostCreate):
 
 
 @router.get("/{post_id}", response_model=PostRead)
-def get(post_id: int, db: DbSession):
+def get(post_id: int, db: DbSession, cache: Cache):
+    key = post_key(post_id)
+    cached = cache_get(cache, key)
+    if cached is not None:
+        return PostRead.model_validate_json(cached)
     post = db.scalars(select(Post).where(Post.id == post_id)).first()
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")
+    data = PostRead.model_validate(post)
+    cache_set(cache, key, data.model_dump_json(), get_settings().POST_CACHE_TTL_SECONDS)
     return post
 
 
 @router.patch("/{post_id}", response_model=PostRead)
-def update(post_id: int, payload: PostUpdate, db: DbSession, current_user: CurrentUser):
+def update(
+    post_id: int,
+    payload: PostUpdate,
+    db: DbSession,
+    current_user: CurrentUser,
+    cache: Cache,
+):
     post = db.scalars(select(Post).where(Post.id == post_id)).first()
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -50,12 +66,13 @@ def update(post_id: int, payload: PostUpdate, db: DbSession, current_user: Curre
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(post, key, value)
     db.commit()
+    cache_delete(cache, post_key(post_id))
     db.refresh(post)
     return post
 
 
 @router.delete("/{post_id}", status_code=204)
-def delete_post(post_id: int, db: DbSession, current_user: CurrentUser):
+def delete_post(post_id: int, db: DbSession, current_user: CurrentUser, cache: Cache):
     post = db.scalars(select(Post).where(Post.id == post_id)).first()
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -63,6 +80,7 @@ def delete_post(post_id: int, db: DbSession, current_user: CurrentUser):
         raise HTTPException(status_code=403, detail="You cant delete this post")
     db.delete(post)
     db.commit()
+    cache_delete(cache, post_key(post_id))
 
 
 @router.get("", response_model=PostPage)

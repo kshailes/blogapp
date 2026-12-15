@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
@@ -63,8 +63,5 @@ def ready(db: Annotated[Session, Depends(get_db)]):
         db.execute(text("SELECT 1"))
     except DBAPIError as exc:
         logger.warning("Readiness check failed: %s", exc.orig)
-        return JSONResponse(status_code=503, content={"status": "unavailable"})
-    except SQLAlchemyError:
-        logger.warning("Readiness check failed: database unreachable")
         return JSONResponse(status_code=503, content={"status": "unavailable"})
     return {"status": "ok"}

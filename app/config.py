@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str = Field(min_length=32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REDIS_URL: str = "redis://localhost:6379/0"
+    POST_CACHE_TTL_SECONDS: int = 60
 
 
 @functools.lru_cache
