@@ -7,11 +7,13 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ.setdefault("SECRET_KEY", "test-secret-key-only-for-tests-0123456789")
 
+import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.cache import get_redis
 from app.database import get_db
 from app.main import app
 from app.models import Base, User
@@ -39,8 +41,9 @@ def db():
 
 
 @pytest.fixture
-def client(db):
+def client(db, fake_redis):
     app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_redis] = lambda: fake_redis
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -65,3 +68,8 @@ def make_user(db, client):
         return {"id": user_id, "headers": {"Authorization": f"Bearer {token}"}}
 
     return _make
+
+
+@pytest.fixture
+def fake_redis():
+    return fakeredis.FakeRedis(decode_responses=True)
