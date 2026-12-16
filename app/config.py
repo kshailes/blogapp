@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REDIS_URL: str = "redis://localhost:6379/0"
     POST_CACHE_TTL_SECONDS: int = 60
+    LOGIN_MAX_PER_EMAIL: int = 5
+    LOGIN_MAX_PER_IP: int = 100
+    LOGIN_WINDOW_SECONDS: int = 900
 
 
 @functools.lru_cache

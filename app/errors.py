@@ -14,6 +14,7 @@ CODES = {
     405: "method_not_allowed",
     409: "conflict",
     422: "validation_error",
+    429: "too_many_requests",
     500: "internal_error",
 }
 
