@@ -1,15 +1,19 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+import redis
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.cache import cache_delete, get_redis
+from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user
 from app.errors import err
 from app.models import User
+from app.ratelimit import hit
 from app.schema import Token, UserCreate, UserRead
 from app.security import create_access_token, hash_password, verify_password
 
@@ -24,6 +28,7 @@ router = APIRouter(
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 DUMMY_HASH = hash_password("754194909Z")
+Cache = Annotated[redis.Redis, Depends(get_redis)]
 
 
 @router.post("/register", response_model=UserRead, status_code=201)
@@ -46,8 +51,29 @@ def register(db: DbSession, payload: UserCreate):
 
 
 @router.post("/login", response_model=Token)
-def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
-    email = form_data.username.lower()
+def login(
+    request: Request,
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: DbSession,
+    cache: Cache,
+):
+    settings = get_settings()
+    email = form_data.username.strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    email_key = f"login:email:{email}"
+    # Check limits BEFORE the slow password hash.
+    for key, limit in (
+        (f"login:ip:{ip}", settings.LOGIN_MAX_PER_IP),
+        (email_key, settings.LOGIN_MAX_PER_EMAIL),
+    ):
+        retry_after = hit(cache, key, limit, settings.LOGIN_WINDOW_SECONDS)
+        if retry_after is not None:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many login attempts, try again later",
+                headers={"Retry-After": str(retry_after)},
+            )
+
     user = db.scalars(select(User).where(User.email == email)).first()
     valid = verify_password(
         form_data.password, user.hashed_password if user else DUMMY_HASH
@@ -58,4 +84,5 @@ def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSess
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    cache_delete(cache, email_key)
     return Token(access_token=create_access_token(user.id), token_type="bearer")
