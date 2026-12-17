@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     LOGIN_MAX_PER_EMAIL: int = 5
     LOGIN_MAX_PER_IP: int = 100
     LOGIN_WINDOW_SECONDS: int = 900
+    CELERY_BROKER_URL: str = "redis://localhost:6380/0"
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 1025
+    MAIL_FROM: str = "Blog <no-reply@blog.local>"
 
 
 @functools.lru_cache

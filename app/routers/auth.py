@@ -1,8 +1,10 @@
+import logging
 from typing import Annotated
 
 import redis
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
+from kombu.exceptions import OperationalError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,6 +18,7 @@ from app.models import User
 from app.ratelimit import hit
 from app.schema import Token, UserCreate, UserRead
 from app.security import create_access_token, hash_password, verify_password
+from app.tasks import send_welcome_email
 
 router = APIRouter(
     prefix="/auth",
@@ -29,6 +32,8 @@ DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 DUMMY_HASH = hash_password("754194909Z")
 Cache = Annotated[redis.Redis, Depends(get_redis)]
+
+logger = logging.getLogger(__name__)
 
 
 @router.post("/register", response_model=UserRead, status_code=201)
@@ -47,6 +52,12 @@ def register(db: DbSession, payload: UserCreate):
         db.rollback()
         raise HTTPException(status_code=409, detail="User already exists")
     db.refresh(new_user)
+    try:
+        send_welcome_email.delay(new_user.id)
+    except OperationalError as exc:
+        logger.warning(
+            "Could not queue welcome email for user %s: %s", new_user.id, exc
+        )
     return new_user
 
 

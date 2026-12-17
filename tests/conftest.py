@@ -17,6 +17,7 @@ from app.cache import get_redis
 from app.database import get_db
 from app.main import app
 from app.models import Base, User
+from app.tasks import send_welcome_email
 
 engine = create_engine(TEST_DATABASE_URL)
 
@@ -73,3 +74,11 @@ def make_user(db, client):
 @pytest.fixture
 def fake_redis():
     return fakeredis.FakeRedis(decode_responses=True)
+
+
+@pytest.fixture(autouse=True)
+def queued_emails(monkeypatch):
+    """Record .delay() calls instead of sending them to a real queue."""
+    calls = []
+    monkeypatch.setattr(send_welcome_email, "delay", lambda *args: calls.append(args))
+    return calls
