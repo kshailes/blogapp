@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
     MAIL_FROM: str = "Blog <no-reply@blog.local>"
+    APP_BASE_URL: str = "http://localhost:3000"
+    EMAIL_TOKEN_EXPIRE_HOURS: int = 24
 
 
 @functools.lru_cache

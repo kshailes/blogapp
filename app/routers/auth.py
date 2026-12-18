@@ -5,7 +5,7 @@ import redis
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from kombu.exceptions import OperationalError
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,9 +16,14 @@ from app.deps import get_current_user
 from app.errors import err
 from app.models import User
 from app.ratelimit import hit
-from app.schema import Token, UserCreate, UserRead
-from app.security import create_access_token, hash_password, verify_password
-from app.tasks import send_welcome_email
+from app.schema import Token, UserCreate, UserRead, VerifyEmail
+from app.security import (
+    create_access_token,
+    decode_token,
+    hash_password,
+    verify_password,
+)
+from app.tasks import send_verification_email, send_welcome_email
 
 router = APIRouter(
     prefix="/auth",
@@ -52,13 +57,41 @@ def register(db: DbSession, payload: UserCreate):
         db.rollback()
         raise HTTPException(status_code=409, detail="User already exists")
     db.refresh(new_user)
-    try:
-        send_welcome_email.delay(new_user.id)
-    except OperationalError as exc:
-        logger.warning(
-            "Could not queue welcome email for user %s: %s", new_user.id, exc
-        )
+    queue_email(send_verification_email, new_user.id)
     return new_user
+
+
+def queue_email(task, user_id: int):
+    try:
+        task.delay(user_id)
+    except OperationalError as exc:
+        logger.warning("Could not queue welcome email for user %s: %s", user_id, exc)
+
+
+@router.post("/verify-email", response_model=UserRead)
+def verify_email(payload: VerifyEmail, db: DbSession):
+    user_id = decode_token(payload.token, "verify_email")
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+    if user_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or expired token",
+        )
+    result = db.execute(
+        update(User)
+        .where(User.id == user_id, User.email_verified_at.is_(None))
+        .values(email_verified_at=func.now())
+    )
+    db.commit()
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+    if result.rowcount == 1:
+        queue_email(send_welcome_email, user.id)
+    return user
 
 
 @router.post("/login", response_model=Token)
