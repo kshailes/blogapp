@@ -17,7 +17,7 @@ from app.cache import get_redis
 from app.database import get_db
 from app.main import app
 from app.models import Base, User
-from app.tasks import send_welcome_email
+from app.tasks import send_verification_email, send_welcome_email
 
 engine = create_engine(TEST_DATABASE_URL)
 
@@ -78,7 +78,13 @@ def fake_redis():
 
 @pytest.fixture(autouse=True)
 def queued_emails(monkeypatch):
-    """Record .delay() calls instead of sending them to a real queue."""
+    """Record .delay() calls as (task_name, *args) instead of using a real queue."""
     calls = []
-    monkeypatch.setattr(send_welcome_email, "delay", lambda *args: calls.append(args))
+    for name, task in (
+        ("send_welcome_email", send_welcome_email),
+        ("send_verification_email", send_verification_email),
+    ):
+        monkeypatch.setattr(
+            task, "delay", lambda *args, name=name: calls.append((name, *args))
+        )
     return calls
