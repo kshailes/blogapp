@@ -22,6 +22,11 @@ class UserRead(BaseModel):
     email: str
     role: str
     created_at: datetime
+    email_verified_at: datetime | None
+
+
+class VerifyEmail(BaseModel):
+    token: str = Field(min_length=1, max_length=1000)
 
 
 class Token(BaseModel):

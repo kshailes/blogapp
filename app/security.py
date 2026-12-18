@@ -21,7 +21,32 @@ def create_access_token(user_id: int) -> str:
         minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES
     )
     return jwt.encode(
-        {"sub": str(user_id), "exp": expire},
+        {"sub": str(user_id), "type": "access", "exp": expire},
         get_settings().SECRET_KEY,
         algorithm=get_settings().ALGORITHM,
     )
+
+
+def create_email_token(user_id: int) -> str:
+    settings = get_settings()
+    expire = datetime.now(UTC) + timedelta(minutes=settings.EMAIL_TOKEN_EXPIRE_HOURS)
+    return jwt.encode(
+        {"sub": str(user_id), "type": "verify_email", "exp": expire},
+        settings.SECRET_KEY,
+        algorithm=get_settings().ALGORITHM,
+    )
+
+
+def decode_token(token: str, type: str) -> int | None:
+    settings = get_settings()
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+        )
+        if type != payload["type"]:
+            return None
+        return payload["sub"]
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return None
