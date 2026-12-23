@@ -92,6 +92,19 @@ services:
         condition: service_started
       queue:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  beat:
+    image: blogapp:dev
+    command: [ "celery", "-A", "app.worker", "beat", "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule" ]
+    environment:
+      DATABASE_URL: postgresql+psycopg://blog:blog@db:5432/blog
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set. Copy .env.example to .env and fill it in}
+      CELERY_BROKER_URL: redis://queue:6379/0
+    depends_on:
+      queue:
+        condition: service_healthy
 
 volumes:
   pgdata:

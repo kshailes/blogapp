@@ -1,5 +1,7 @@
 import logging
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -65,3 +67,31 @@ def send_verification_email(user_id: int):
             logger.warning("User %s does not exist or verified.", user_id)
             return
         send_email(*email)
+
+
+def delete_unverified(db: Session, now: datetime, batch_size: int = 500) -> int:
+    cut_off_time = now - timedelta(days=get_settings().UNVERIFIED_USER_TTL_DAYS)
+    total = 0
+    while True:
+        ids = (
+            select(User.id)
+            .where(
+                User.role != "admin",
+                User.created_at < cut_off_time,
+                User.email_verified_at.is_(None),
+            )
+            .limit(batch_size)
+        )
+        result = db.execute(delete(User).where(User.id.in_(ids)))
+        db.commit()
+        deleted = result.rowcount
+        total += deleted
+        if deleted < batch_size:
+            return total
+
+
+@celery_app.task
+def delete_unverified_users() -> None:
+    with SessionLocal() as db:
+        deleted = delete_unverified(db, datetime.now(UTC))
+    logger.info("%s unverified emails deleted.", deleted)
