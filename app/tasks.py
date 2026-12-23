@@ -32,11 +32,7 @@ def build_welcome_email(db: Session, user_id: int) -> tuple[str, str, str] | Non
 
 
 @celery_app.task(
-    autoretry_for=RETRYABLE,
-    retry_backoff=30,
-    retry_backoff_max=600,
-    retry_jitter=True,
-    max_retries=5,
+    **EMAIL_RETRY,
 )
 def send_welcome_email(user_id: int):
     """Send welcome email."""
@@ -63,10 +59,10 @@ def send_verification_email(user_id: int):
     """Send verification email."""
     with SessionLocal() as db:
         email = build_verification_email(db, user_id)
-        if email is None:
-            logger.warning("User %s does not exist or verified.", user_id)
-            return
-        send_email(*email)
+    if email is None:
+        logger.warning("User %s does not exist or verified.", user_id)
+        return
+    send_email(*email)
 
 
 def delete_unverified(db: Session, now: datetime, batch_size: int = 500) -> int:
@@ -94,4 +90,4 @@ def delete_unverified(db: Session, now: datetime, batch_size: int = 500) -> int:
 def delete_unverified_users() -> None:
     with SessionLocal() as db:
         deleted = delete_unverified(db, datetime.now(UTC))
-    logger.info("%s unverified emails deleted.", deleted)
+    logger.info("Deleted %s unverified users", deleted)

@@ -65,16 +65,12 @@ def queue_email(task, user_id: int):
     try:
         task.delay(user_id)
     except OperationalError as exc:
-        logger.warning("Could not queue welcome email for user %s: %s", user_id, exc)
+        logger.warning("Could not queue %s for user %s: %s", task.name, user_id, exc)
 
 
 @router.post("/verify-email", response_model=UserRead)
 def verify_email(payload: VerifyEmail, db: DbSession):
     user_id = decode_token(payload.token, "verify_email")
-    try:
-        user_id = int(user_id)
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="Invalid or expired token")
     if user_id is None:
         raise HTTPException(
             status_code=400,
