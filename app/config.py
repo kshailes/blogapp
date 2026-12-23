@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     MAIL_FROM: str = "Blog <no-reply@blog.local>"
     APP_BASE_URL: str = "http://localhost:3000"
     EMAIL_TOKEN_EXPIRE_HOURS: int = 24
+    UNVERIFIED_USER_TTL_DAYS: int = 7
 
 
 @functools.lru_cache
