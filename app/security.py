@@ -29,7 +29,7 @@ def create_access_token(user_id: int) -> str:
 
 def create_email_token(user_id: int) -> str:
     settings = get_settings()
-    expire = datetime.now(UTC) + timedelta(minutes=settings.EMAIL_TOKEN_EXPIRE_HOURS)
+    expire = datetime.now(UTC) + timedelta(hours=settings.EMAIL_TOKEN_EXPIRE_HOURS)
     return jwt.encode(
         {"sub": str(user_id), "type": "verify_email", "exp": expire},
         settings.SECRET_KEY,

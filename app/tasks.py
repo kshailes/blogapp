@@ -91,7 +91,7 @@ def delete_unverified(db: Session, now: datetime, batch_size: int = 500) -> int:
 
 
 @celery_app.task
-def delete_unverified_email() -> None:
+def delete_unverified_users() -> None:
     with SessionLocal() as db:
         deleted = delete_unverified(db, datetime.now(UTC))
     logger.info("%s unverified emails deleted.", deleted)
