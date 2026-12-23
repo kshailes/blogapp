@@ -45,8 +45,8 @@ def decode_token(token: str, type: str) -> int | None:
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
         )
-        if type != payload["type"]:
+        if type != payload.get("type"):
             return None
-        return payload["sub"]
+        return int(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError):
         return None

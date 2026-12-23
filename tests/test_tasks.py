@@ -96,8 +96,8 @@ def test_network_errors_are_retried_but_bugs_are_not():
 
 def test_retry_window_survives_a_long_outage():
     # Without jitter the waits would be 30, 60, 120, 240, 480, 600, 600, 600 s.
-    for task in (send_welcome_email,):
-        assert task.max_retries == 5
+    for task in (send_welcome_email, send_verification_email):
+        assert task.max_retries == 8
         assert task.retry_backoff == 30
         assert task.retry_backoff_max == 600
 

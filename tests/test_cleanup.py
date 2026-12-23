@@ -68,5 +68,6 @@ def test_cleanup_is_scheduled_daily():
     entry = celery_app.conf.beat_schedule["delete-unverified-users"]
 
     assert entry["task"] == "app.tasks.delete_unverified_users"
+    assert entry["task"] in celery_app.tasks  # a real, registered task
     assert entry["schedule"].hour == {3}
     assert entry["schedule"].minute == {0}

@@ -89,3 +89,13 @@ def test_email_token_cannot_be_used_to_log_in(client):
 
 def test_token_for_deleted_user_is_400(client):
     assert verify(client, create_email_token(999999)).status_code == 400
+
+
+def test_email_token_lives_24_hours():
+    settings = get_settings()
+    payload = jwt.decode(
+        create_email_token(1), settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+    )
+    lifetime = payload["exp"] - datetime.now(UTC).timestamp()
+
+    assert 23.9 * 3600 < lifetime <= 24 * 3600
